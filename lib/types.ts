@@ -123,6 +123,7 @@ export type Performance = {
 };
 
 export type Brand = {
+  guide: string;
   description: string;
   direction: string;
   audience: string;

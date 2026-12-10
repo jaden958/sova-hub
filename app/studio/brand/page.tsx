@@ -59,6 +59,12 @@ export default function BrandPage() {
       {!admin && <div className="mb-4"><Banner>Only admins can change brand settings.</Banner></div>}
       {err && <p className="mb-3 text-sm text-warn">{err}</p>}
       <fieldset disabled={!admin} className="grid gap-5 lg:grid-cols-2 items-start">
+        <section className="card lg:col-span-2 grid gap-2">
+          <h2 className="h2">Brand guide</h2>
+          <p className="note">The full voice and creative direction guide. Claude reads it with every brief, hook and caption. Markdown is fine.</p>
+          <textarea className="textarea font-mono text-[13px]" rows={16} defaultValue={b.guide || ""} onBlur={(e) => e.target.value !== (b.guide || "") && save({ guide: e.target.value })} />
+        </section>
+
         <section className="card grid gap-3">
           <h2 className="h2">Brand profile</h2>
           {TEXT.map(([k, l]) => <Field key={k} label={l}><textarea className="textarea" defaultValue={String(b[k] ?? "")} onBlur={(e) => e.target.value !== b[k] && save({ [k]: e.target.value } as Partial<Brand>)} /></Field>)}

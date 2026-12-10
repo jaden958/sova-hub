@@ -134,7 +134,10 @@ Fragrances:
 ${brand.fragrances}
 Restrictions: ${brand.restrictions}
 
-AI USAGE RULES (always follow)
+${brand.guide ? `BRAND GUIDE (authoritative for voice, words, fragrance storytelling and visual look)
+${brand.guide}
+
+` : ""}AI USAGE RULES (always follow)
 ${rules || "- None set"}
 
 PRINCIPLES
@@ -146,7 +149,9 @@ PRINCIPLES
 - Draw inspiration from references without copying them shot for shot.
 - Avoid generic AI aesthetics: no glossy CGI look, no surreal morphing, no over-saturated colour, no text rendered inside the video.
 - Write prompts the video model can actually achieve in one continuous shot or a few simple beats.
-- Hooks must earn attention in the first second without clickbait.`;
+- Hooks must earn attention in the first second without clickbait.
+- Never use em dashes in any copy, hook or caption.
+- The team's standing decision overrides the guide where they differ: every video features a SOVA candle.`;
 }
 
 export async function generateBriefs(req: BriefRequest) {
@@ -282,7 +287,7 @@ const VARIATION_TOOL = {
             variable: { type: "string", enum: ["hook", "cut", "length", "crop", "speed", "grade", "combine"], description: "The ONE thing this version changes against the others in its test group" },
             test_group: { type: "string", description: "Group label (A, B, C…). Versions in a group differ in one variable only and are posted against each other" },
             hook: { type: "string", description: "The opening on-screen hook text (also overlays[0] when there is text)" },
-            caption: { type: "string", description: "Instagram caption in SOVA's voice, with a soft call to action and 3–5 relevant hashtags" },
+            caption: { type: "string", description: "Instagram caption in SOVA's voice per the brand guide: short, no emoji, no em dashes, at most 3 hashtags and only when genuinely useful" },
             audio_note: { type: "string", description: "Audio direction for posting: a mood or type of trending sound to pick in Instagram. Never name copyrighted songs as if licensed" },
             segments: {
               type: "array",
@@ -379,7 +384,8 @@ EDITING
 - Overlay times are in seconds of the finished edit (after speed changes) and must end before the edit ends.
 - Use crop zoom to make a small candle fill more of a vertical phone screen; centre x/y on the candle.
 - Speed: 0.5 for a slow, luxurious flame or pour; avoid speeding up flames.
-- Captions: SOVA's voice, name the fragrance, a soft call to action, 3–5 hashtags.
+- Captions: SOVA's voice per the brand guide. Short, name the fragrance, no hard sell, no emoji, at most 3 hashtags.
+- Hooks and captions must not reuse the guide's example lines word for word every time; write fresh lines in the same voice.
 
 WHAT REVIEWERS REJECTED BEFORE
 ${req.rejectionSummary || "No rejections yet."}
