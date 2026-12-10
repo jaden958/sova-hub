@@ -384,6 +384,7 @@ EDITING
 - On-screen text is minimal: one hook at the start (at most 8 words, shown from 0s for about 2–3s) and, at most, one short closing line in the last 2s. Some versions may have no text at all. Do not add fragrance-name labels or captions as overlays mid-video.
 - Place text in Instagram's safe zones: "top" sits below the top bar, "lower" sits above the caption area. Never cover the label.
 - Overlay times are in seconds of the finished edit (after speed changes) and must end before the edit ends.
+- Colour: keep the footage as shot (grade "none") by default; the team prefers the original colour. Use another grade only in a version whose variable is "grade", and then keep it subtle.
 - Use crop zoom to make a small candle fill more of a vertical phone screen; centre x/y on the candle.
 - Speed: 0.5 for a slow, luxurious flame or pour; avoid speeding up flames.
 - Captions: one to three short sentences in the brand guide's voice that describe the moment shown, like the guide's example captions. Mention the fragrance only once, as a natural sign-off such as "Mahogany Teakwood by SOVA.", and only the fragrance actually shown. No hard sell, no emoji, at most 3 hashtags.

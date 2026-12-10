@@ -182,8 +182,8 @@ export const GRADES = [
   { id: "warm", label: "Warm", css: "sepia(0.18) saturate(1.12) brightness(1.03)" },
   { id: "cool", label: "Cool", css: "saturate(0.9) hue-rotate(-8deg) brightness(1.02)" },
   { id: "contrast", label: "Rich contrast", css: "contrast(1.18) saturate(1.05)" },
-  { id: "matte", label: "Soft matte", css: "contrast(0.9) saturate(0.85) brightness(1.06)" },
-  { id: "bright", label: "Brighter", css: "brightness(1.25) contrast(1.05)" },
+  { id: "matte", label: "Soft matte", css: "contrast(0.96) saturate(0.95) brightness(1.02)" },
+  { id: "bright", label: "Brighter", css: "brightness(1.1) contrast(1.04)" },
 ] as const;
 export type GradeId = (typeof GRADES)[number]["id"];
 
