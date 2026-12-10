@@ -35,7 +35,8 @@ export default function Dashboard() {
         db.from("reels").select("id, hook, assets(*)").eq("status", "pending").order("created_at", { ascending: false }).limit(8),
         count(db.from("reels").select("id", { count: "exact", head: true }).eq("status", "approved").gte("reviewed_at", since)),
       ]);
-      const billable = (jobs || []).filter((j) => !["failed", "nsfw", "cancelled"].includes(j.status));
+      type JobCost = { est_cost: number | null; confirmed_cost: number | null; status: string };
+      const billable = ((jobs || []) as JobCost[]).filter((j) => !["failed", "nsfw", "cancelled"].includes(j.status));
       setS({
         originals, ai, pending, approved, published,
         estMonth: billable.reduce((t, j) => t + Number(j.est_cost ?? 0), 0),

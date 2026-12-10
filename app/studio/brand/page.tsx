@@ -26,7 +26,7 @@ export default function BrandPage() {
     ]);
     setB(brand as Brand); setModels((m as GenModel[]) || []);
     const count: Record<string, number> = {};
-    (rej || []).forEach((r) => (r.reject_reasons as string[]).forEach((x) => (count[x] = (count[x] || 0) + 1)));
+    ((rej || []) as { reject_reasons: string[] }[]).forEach((r) => r.reject_reasons.forEach((x) => (count[x] = (count[x] || 0) + 1)));
     setLearn(Object.entries(count).sort((a, z) => z[1] - a[1]));
   }, [db]);
   useEffect(() => { load(); }, [load]);
