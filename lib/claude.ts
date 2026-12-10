@@ -337,6 +337,7 @@ export async function generateVariations(req: {
   count: number;
   variables: string[];
   targetLength: number;
+  approach: "explore" | "controlled";
   instructions: string;
   sources: VariationSource[];
   rejectionSummary: string;
@@ -359,8 +360,18 @@ Variables the team wants tested: ${req.variables.join(", ") || "any"}.
 Target length: about ${req.targetLength}s per version (Trial Reels: shorter usually wins; never over 30s).
 ${req.instructions ? `Creative instructions: ${req.instructions}` : ""}
 
-RULES FOR A GOOD TEST
+${req.approach === "controlled"
+  ? `APPROACH: CONTROLLED TEST
 - Organise versions into test groups. Within a group, versions share everything except ONE variable, so results are comparable. Say which in "variable".
+- Use more than one group when there are enough versions, each testing a different variable the team chose.`
+  : `APPROACH: EXPLORE — every version must feel like a different reel
+- Each version needs its own hook text, its own opening shot and its own story or rhythm. No two versions may share a hook, opening clip or caption.
+- Vary across versions: pace (fast 0.6–1.2s cuts against slow lingering shots), structure (reveal, ritual, mood montage, product hero, ASMR close-ups), length, crop and colour.
+- Give each version its own test_group letter (A, B, C…) and set "variable" to the main thing that makes it different.`}
+
+EDITING
+- Build each version from several cuts: usually 3–7 segments, each 0.8–3s, in an order that tells a small story. A single long take is only acceptable for one deliberate "slow ASMR" version.
+- When several source videos are given, most versions should combine shots from at least two of them.
 - The SOVA candle must be visible in the first 1.5 seconds of every version, and the label legible at some point.
 - Cut segments only from times you can see in the frames. Keep each segment between 0.8s and the source length. Prefer moments where the label is sharp and the flame is moving.
 - Hook text: at most 8 words, readable in under 2 seconds, no clickbait, no emoji, in SOVA's quiet, confident voice. Show it from 0s for about 2–3s.

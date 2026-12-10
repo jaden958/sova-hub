@@ -13,6 +13,7 @@ const Body = z.object({
   variables: z.array(z.string()).default([]),
   targetLength: z.number().int().min(4).max(30).default(8),
   instructions: z.string().max(2000).default(""),
+  approach: z.enum(["explore", "controlled"]).default("explore"),
 });
 
 const MAX_IMAGES = 48;
@@ -50,14 +51,14 @@ export async function POST(req: Request) {
 
     const brand = await loadBrand(db);
     const result = await generateVariations({
-      brand, goal: body.goal, count: body.count, variables: body.variables, targetLength: body.targetLength,
+      brand, goal: body.goal, count: body.count, variables: body.variables, targetLength: body.targetLength, approach: body.approach,
       instructions: body.instructions, sources,
       rejectionSummary: await rejectionSummary(db), highPerformers: await highPerformers(db),
     });
 
     const { data: batch, error: bErr } = await db.from("variation_batches").insert({
       goal: body.goal, source_ids: assets.map((a) => a.id), summary: result.summary, created_by: user.id,
-      settings: { count: body.count, variables: body.variables, targetLength: body.targetLength, instructions: body.instructions },
+      settings: { count: body.count, variables: body.variables, targetLength: body.targetLength, approach: body.approach, instructions: body.instructions },
     }).select("id").single();
     if (bErr) throw bErr;
 

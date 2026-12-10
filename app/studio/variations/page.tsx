@@ -19,6 +19,7 @@ export default function VariationsPage() {
   const [count, setCount] = useState<3 | 5 | 8 | 10>(5);
   const [vars, setVars] = useState<string[]>(VARIABLES.map((v) => v.id));
   const [length, setLength] = useState(8);
+  const [approach, setApproach] = useState<"explore" | "controlled">("explore");
   const [instructions, setInstructions] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -68,7 +69,7 @@ export default function VariationsPage() {
       setBusy("Claude is studying the footage and writing edit plans… usually under a minute.");
       const res = await fetch("/api/variations/generate", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sourceIds: picked, goal, count, variables: vars, targetLength: length, instructions }),
+        body: JSON.stringify({ sourceIds: picked, goal, count, variables: vars, targetLength: length, approach, instructions }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Could not draft edit plans.");
@@ -135,6 +136,9 @@ export default function VariationsPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="What are you trying to learn?" full>
               <input className="input" value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="e.g. Which hook makes people stop on Mahogany Teakwood" />
+            </Field>
+            <Field label="Approach" full>
+              <Seg<"explore" | "controlled"> options={[["explore", "Explore: every version different"], ["controlled", "A/B test: change one thing"]]} value={approach} onChange={setApproach} />
             </Field>
             <Field label="Number of versions"><Seg<3 | 5 | 8 | 10> options={[[3, "3"], [5, "5"], [8, "8"], [10, "10"]]} value={count} onChange={setCount} /></Field>
             <Field label="Target length">
