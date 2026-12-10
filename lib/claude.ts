@@ -23,15 +23,16 @@ async function callTool<T>(opts: { system: string; content: Block[]; tool: { nam
       model: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
       max_tokens: opts.maxTokens ?? 16000,
       system: opts.system,
-      messages: [{ role: "user", content: opts.content }],
+      messages: [{ role: "user", content: [...opts.content, { type: "text", text: `Respond only by calling the ${opts.tool.name} tool, with every required field filled in.` }] }],
       tools: [opts.tool],
-      tool_choice: { type: "tool", name: opts.tool.name },
+      // Some models reject forced tool use ("tool"/"any"), so let the model choose and instruct it to call the tool.
+      tool_choice: { type: "auto" },
     }),
   });
   const json = await res.json();
   if (!res.ok) throw new Error(`Claude request failed (${res.status}): ${json?.error?.message || res.statusText}`);
   const use = (json.content || []).find((c: { type: string; name?: string }) => c.type === "tool_use" && c.name === opts.tool.name);
-  if (!use) throw new Error(json.stop_reason === "max_tokens" ? "Claude ran out of room. Ask for fewer concepts." : "Claude returned no briefs.");
+  if (!use) throw new Error(json.stop_reason === "max_tokens" ? "Claude ran out of room. Ask for fewer concepts." : "Claude answered without using the brief format. Try again.");
   return use.input as T;
 }
 
