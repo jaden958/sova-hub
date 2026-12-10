@@ -230,27 +230,40 @@ export async function recommend(brand: Brand, table: string) {
 }
 
 // ───────────── Variations: edit plans from real footage ─────────────
+/** Claude sometimes returns nested arrays/objects as JSON strings; accept both. */
+const json = <T extends z.ZodTypeAny>(schema: T) => z.preprocess((v) => {
+  if (typeof v !== "string") return v;
+  try { return JSON.parse(v); } catch { return v; }
+}, schema);
+const num = (fallback: number) => z.coerce.number().catch(fallback);
+
 const OverlayZ = z.object({
-  text: z.string().min(1).max(120),
-  start: z.number().min(0),
-  end: z.number().positive(),
+  text: z.string().min(1),
+  start: num(0),
+  end: num(2.5),
   position: z.enum(["top", "center", "lower"]).catch("top"),
   style: z.enum(["hook", "label", "cta"]).catch("hook"),
 });
+const SegmentZ = z.object({ asset_id: z.string(), start: num(0), end: num(3), speed: num(1) });
+/** Keeps the valid items of a list and drops the rest, instead of failing the whole plan. */
+const lenient = <T extends z.ZodTypeAny>(item: T) => json(z.array(z.unknown()).catch([])).transform((list) =>
+  list.map((x) => item.safeParse(typeof x === "string" ? (() => { try { return JSON.parse(x); } catch { return x; } })() : x))
+    .filter((r) => r.success).map((r) => r.data as z.infer<T>));
+
 const VariationZ = z.object({
   title: z.string().min(1),
-  hypothesis: z.string().default(""),
-  variable: z.string().default("hook"),
-  test_group: z.string().default("A"),
-  hook: z.string().default(""),
-  caption: z.string().default(""),
-  audio_note: z.string().default(""),
-  segments: z.array(z.object({ asset_id: z.string(), start: z.number().min(0), end: z.number().positive(), speed: z.number().min(0.25).max(3).default(1) })).min(1),
-  crop: z.object({ zoom: z.number().min(1).max(1.6).default(1), x: z.number().min(0).max(1).default(0.5), y: z.number().min(0).max(1).default(0.5) }).default({ zoom: 1, x: 0.5, y: 0.5 }),
+  hypothesis: z.string().catch(""),
+  variable: z.string().catch("hook"),
+  test_group: z.coerce.string().catch("A"),
+  hook: z.string().catch(""),
+  caption: z.string().catch(""),
+  audio_note: z.string().catch(""),
+  segments: lenient(SegmentZ),
+  crop: json(z.object({ zoom: num(1), x: num(0.5), y: num(0.5) })).catch({ zoom: 1, x: 0.5, y: 0.5 }),
   grade: z.enum(["none", "warm", "cool", "contrast", "matte", "bright"]).catch("none"),
-  overlays: z.array(OverlayZ).default([]),
+  overlays: lenient(OverlayZ),
 });
-const VariationsResultZ = z.object({ summary: z.string().default(""), variations: z.array(VariationZ).min(1) });
+const VariationsResultZ = z.object({ summary: z.string().catch(""), variations: lenient(VariationZ) });
 
 const VARIATION_TOOL = {
   name: "submit_edit_plans",
@@ -368,7 +381,10 @@ Submit with the submit_edit_plans tool.`,
 
   const raw = await callTool<unknown>({ system: systemPrompt(req.brand), content, tool: VARIATION_TOOL });
   const parsed = VariationsResultZ.safeParse(raw);
-  if (!parsed.success) throw new Error("Claude's edit plans did not match the expected format. Try again.");
+  if (!parsed.success || !parsed.data.variations.length) {
+    console.error("Unusable edit plans from Claude", JSON.stringify(raw).slice(0, 4000), parsed.success ? "" : JSON.stringify(parsed.error.issues).slice(0, 2000));
+    throw new Error("Claude's edit plans did not match the expected format. Try again.");
+  }
 
   const byId = new Map(req.sources.map((s) => [s.id, s]));
   const variations = parsed.data.variations.slice(0, req.count).map((v) => {
@@ -376,6 +392,7 @@ Submit with the submit_edit_plans tool.`,
       .filter((s) => byId.has(s.asset_id))
       .map((s) => {
         const dur = byId.get(s.asset_id)!.duration;
+        s = { ...s, speed: Math.min(2, Math.max(0.25, s.speed || 1)) };
         const start = Math.min(Math.max(0, s.start), Math.max(0, dur - 0.5));
         const end = Math.min(dur, Math.max(start + 0.5, s.end));
         return { ...s, start: +start.toFixed(2), end: +end.toFixed(2) };
@@ -388,7 +405,8 @@ Submit with the submit_edit_plans tool.`,
     const overlays = v.overlays
       .map((o) => ({ ...o, start: Math.max(0, Math.min(o.start, total - 0.3)), end: Math.min(total, Math.max(o.start + 0.5, o.end)) }))
       .filter((o) => o.end > o.start);
-    return { ...v, segments, overlays };
+    const crop = { zoom: Math.min(1.6, Math.max(1, v.crop.zoom || 1)), x: Math.min(1, Math.max(0, v.crop.x)), y: Math.min(1, Math.max(0, v.crop.y)) };
+    return { ...v, segments, overlays, crop };
   });
   return { summary: parsed.data.summary, variations };
 }
