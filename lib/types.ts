@@ -157,7 +157,7 @@ export const REJECT_REASONS = [
 ] as const;
 
 export const REVIEW_CHECKS = [
-  "Product looks right, or is not shown",
+  "A SOVA candle is shown and looks right",
   "No distorted hands, faces or text",
   "Quality matches a SOVA original",
   "Follows the AI usage rules",

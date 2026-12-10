@@ -31,7 +31,7 @@ function Studio() {
   const [aspect, setAspect] = useState("9:16");
   const [duration, setDuration] = useState(8);
   const [pillar, setPillar] = useState("");
-  const [visibility, setVisibility] = useState<"Hidden" | "Subtle" | "Featured">("Subtle");
+  const [visibility, setVisibility] = useState<"Hidden" | "Subtle" | "Featured">("Featured");
   const [modelId, setModelId] = useState<string>("");
   const [instructions, setInstructions] = useState("");
   const [busy, setBusy] = useState(false);
@@ -156,7 +156,7 @@ function Studio() {
                 <select className="select" value={pillar} onChange={(e) => setPillar(e.target.value)}><option value="">Any</option>{brand?.pillars.map((p) => <option key={p}>{p}</option>)}</select>
               </Field>
               <Field label="Product visibility">
-                <select className="select" value={visibility} onChange={(e) => setVisibility(e.target.value as typeof visibility)}><option>Hidden</option><option>Subtle</option><option>Featured</option></select>
+                <select className="select" value={visibility} onChange={(e) => setVisibility(e.target.value as typeof visibility)}><option value="Featured">Featured (hero)</option><option value="Subtle">Subtle (in the scene)</option></select>
               </Field>
               <Field label="Creative instructions" full><textarea className="textarea" placeholder="e.g. more architectural, avoid bathrooms this week" value={instructions} onChange={(e) => setInstructions(e.target.value)} /></Field>
             </div>
