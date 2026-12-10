@@ -56,7 +56,8 @@ export function buildBody(model: GenModel, concept: Pick<Concept, "prompt" | "ne
 }
 
 export async function submit(endpoint: string, body: Record<string, unknown>, idempotencyKey: string) {
-  const webhook = process.env.APP_URL && !process.env.APP_URL.includes("localhost")
+  // Webhook only when the app is public and a signing secret is set; otherwise use Refresh status / the daily check.
+  const webhook = process.env.APP_URL && !process.env.APP_URL.includes("localhost") && process.env.HF_WEBHOOK_SECRET
     ? `?hf_webhook=${encodeURIComponent(process.env.APP_URL.replace(/\/$/, "") + "/api/webhooks/higgsfield")}`
     : "";
   const res = await fetch(`${BASE}/${endpoint.replace(/^\//, "")}${webhook}`, {
