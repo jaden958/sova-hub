@@ -70,7 +70,7 @@ export default function Review() {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { id, created_at, updated_at, ...rest } = r.concepts as Concept & { updated_at?: string };
     const { error } = await db.from("concepts").insert({ ...rest, status: "draft", version: (r.concepts.version || 1) + 1, title: `${r.concepts.title} (new take)` });
-    setMsg(error ? error.message : "A fresh draft of this brief is in Creative Studio. Edit the prompt there, approve it and send.");
+    setMsg(error ? error.message : "A fresh draft of this brief is in Generate (AI). Edit the prompt there, approve it and send.");
   }
 
   return (
@@ -78,7 +78,7 @@ export default function Review() {
       <PageHead title="Review queue" lede="Judge each reel on the video first. Rejection reasons go back to Claude so the next batch avoids the same mistakes.">
         <Seg options={[["pending", `To review (${counts.pending})`], ["approved", `Approved (${counts.approved})`], ["rejected", `Rejected (${counts.rejected})`]]} value={tab} onChange={setTab} />
       </PageHead>
-      {msg && <p className="note mb-3">{msg} {msg.startsWith("A fresh") && <Link className="btn-link" href="/studio/create">Open Creative Studio</Link>}</p>}
+      {msg && <p className="note mb-3">{msg} {msg.startsWith("A fresh") && <Link className="btn-link" href="/studio/create">Open Generate (AI)</Link>}</p>}
       {rows.length > 0 && (
         <div className="mb-2 flex flex-wrap items-center gap-2 rounded-[10px] bg-soft px-3 py-2.5 text-sm">
           <label className="flex items-center gap-2"><input type="checkbox" className="size-4 accent-olive" checked={sel.length === rows.length} onChange={(e) => setSel(e.target.checked ? rows.map((r) => r.id) : [])} />Select all</label>

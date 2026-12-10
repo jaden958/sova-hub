@@ -228,3 +228,167 @@ export async function recommend(brand: Brand, table: string) {
     maxTokens: 4000,
   });
 }
+
+// ───────────── Variations: edit plans from real footage ─────────────
+const OverlayZ = z.object({
+  text: z.string().min(1).max(120),
+  start: z.number().min(0),
+  end: z.number().positive(),
+  position: z.enum(["top", "center", "lower"]).catch("top"),
+  style: z.enum(["hook", "label", "cta"]).catch("hook"),
+});
+const VariationZ = z.object({
+  title: z.string().min(1),
+  hypothesis: z.string().default(""),
+  variable: z.string().default("hook"),
+  test_group: z.string().default("A"),
+  hook: z.string().default(""),
+  caption: z.string().default(""),
+  audio_note: z.string().default(""),
+  segments: z.array(z.object({ asset_id: z.string(), start: z.number().min(0), end: z.number().positive(), speed: z.number().min(0.25).max(3).default(1) })).min(1),
+  crop: z.object({ zoom: z.number().min(1).max(1.6).default(1), x: z.number().min(0).max(1).default(0.5), y: z.number().min(0).max(1).default(0.5) }).default({ zoom: 1, x: 0.5, y: 0.5 }),
+  grade: z.enum(["none", "warm", "cool", "contrast", "matte", "bright"]).catch("none"),
+  overlays: z.array(OverlayZ).default([]),
+});
+const VariationsResultZ = z.object({ summary: z.string().default(""), variations: z.array(VariationZ).min(1) });
+
+const VARIATION_TOOL = {
+  name: "submit_edit_plans",
+  description: "Submit edit plans that turn SOVA's real footage into Trial Reel test variations.",
+  input_schema: {
+    type: "object",
+    properties: {
+      summary: { type: "string", description: "Two or three sentences: what the footage offers and how the test plan is structured" },
+      variations: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            title: { type: "string", description: "Short name, e.g. 'Hotel hook, label open'" },
+            hypothesis: { type: "string", description: "What this version tests and why it might win" },
+            variable: { type: "string", enum: ["hook", "cut", "length", "crop", "speed", "grade", "combine"], description: "The ONE thing this version changes against the others in its test group" },
+            test_group: { type: "string", description: "Group label (A, B, C…). Versions in a group differ in one variable only and are posted against each other" },
+            hook: { type: "string", description: "The opening on-screen hook text (also overlays[0] when there is text)" },
+            caption: { type: "string", description: "Instagram caption in SOVA's voice, with a soft call to action and 3–5 relevant hashtags" },
+            audio_note: { type: "string", description: "Audio direction for posting: a mood or type of trending sound to pick in Instagram. Never name copyrighted songs as if licensed" },
+            segments: {
+              type: "array",
+              description: "Clips in playback order, cut from the source videos by time in seconds",
+              items: {
+                type: "object",
+                properties: {
+                  asset_id: { type: "string" },
+                  start: { type: "number" },
+                  end: { type: "number" },
+                  speed: { type: "number", description: "1 = normal, 0.5 = half-speed slow motion, 1.5 = faster" },
+                },
+                required: ["asset_id", "start", "end", "speed"],
+              },
+            },
+            crop: {
+              type: "object",
+              description: "Zoom into the frame. zoom 1 = full frame, up to 1.6. x/y = focus point (0–1) to keep centred, e.g. on the candle",
+              properties: { zoom: { type: "number" }, x: { type: "number" }, y: { type: "number" } },
+              required: ["zoom", "x", "y"],
+            },
+            grade: { type: "string", enum: ["none", "warm", "cool", "contrast", "matte", "bright"] },
+            overlays: {
+              type: "array",
+              description: "On-screen text, timed in seconds of the FINAL edit",
+              items: {
+                type: "object",
+                properties: {
+                  text: { type: "string" },
+                  start: { type: "number" },
+                  end: { type: "number" },
+                  position: { type: "string", enum: ["top", "center", "lower"] },
+                  style: { type: "string", enum: ["hook", "label", "cta"] },
+                },
+                required: ["text", "start", "end", "position", "style"],
+              },
+            },
+          },
+          required: ["title", "hypothesis", "variable", "test_group", "hook", "caption", "audio_note", "segments", "crop", "grade", "overlays"],
+        },
+      },
+    },
+    required: ["summary", "variations"],
+  },
+};
+
+export type VariationSource = { id: string; title: string; duration: number; notes: string; frames: { t: number; url: string }[] };
+
+export async function generateVariations(req: {
+  brand: Brand;
+  goal: string;
+  count: number;
+  variables: string[];
+  targetLength: number;
+  instructions: string;
+  sources: VariationSource[];
+  rejectionSummary: string;
+  highPerformers: string;
+}) {
+  const content: Block[] = [];
+  for (const s of req.sources) {
+    content.push({ type: "text", text: `SOURCE VIDEO — id ${s.id}\nTitle: ${s.title}\nLength: ${s.duration.toFixed(1)}s\nNotes: ${s.notes || "none"}\nThe frames below are from this video at the times shown.` });
+    for (const f of s.frames) {
+      content.push({ type: "text", text: `t = ${f.t.toFixed(1)}s` });
+      content.push({ type: "image", source: { type: "url", url: f.url } });
+    }
+  }
+  content.push({
+    type: "text",
+    text: `TASK
+Plan ${req.count} Instagram Trial Reel variations made ONLY by editing the real footage above. No new footage and no AI-generated video.
+Goal from the team: ${req.goal || "Find the hook and edit that earns the most views, saves and follows."}
+Variables the team wants tested: ${req.variables.join(", ") || "any"}.
+Target length: about ${req.targetLength}s per version (Trial Reels: shorter usually wins; never over 30s).
+${req.instructions ? `Creative instructions: ${req.instructions}` : ""}
+
+RULES FOR A GOOD TEST
+- Organise versions into test groups. Within a group, versions share everything except ONE variable, so results are comparable. Say which in "variable".
+- The SOVA candle must be visible in the first 1.5 seconds of every version, and the label legible at some point.
+- Cut segments only from times you can see in the frames. Keep each segment between 0.8s and the source length. Prefer moments where the label is sharp and the flame is moving.
+- Hook text: at most 8 words, readable in under 2 seconds, no clickbait, no emoji, in SOVA's quiet, confident voice. Show it from 0s for about 2–3s.
+- Place text in Instagram's safe zones: "top" sits below the top bar, "lower" sits above the caption area. Never cover the label.
+- Overlay times are in seconds of the finished edit (after speed changes) and must end before the edit ends.
+- Use crop zoom to make a small candle fill more of a vertical phone screen; centre x/y on the candle.
+- Speed: 0.5 for a slow, luxurious flame or pour; avoid speeding up flames.
+- Captions: SOVA's voice, name the fragrance, a soft call to action, 3–5 hashtags.
+
+WHAT REVIEWERS REJECTED BEFORE
+${req.rejectionSummary || "No rejections yet."}
+
+WHAT PERFORMED WELL
+${req.highPerformers || "No performance data yet."}
+
+Submit with the submit_edit_plans tool.`,
+  });
+
+  const raw = await callTool<unknown>({ system: systemPrompt(req.brand), content, tool: VARIATION_TOOL });
+  const parsed = VariationsResultZ.safeParse(raw);
+  if (!parsed.success) throw new Error("Claude's edit plans did not match the expected format. Try again.");
+
+  const byId = new Map(req.sources.map((s) => [s.id, s]));
+  const variations = parsed.data.variations.slice(0, req.count).map((v) => {
+    const segments = v.segments
+      .filter((s) => byId.has(s.asset_id))
+      .map((s) => {
+        const dur = byId.get(s.asset_id)!.duration;
+        const start = Math.min(Math.max(0, s.start), Math.max(0, dur - 0.5));
+        const end = Math.min(dur, Math.max(start + 0.5, s.end));
+        return { ...s, start: +start.toFixed(2), end: +end.toFixed(2) };
+      });
+    if (!segments.length) {
+      const first = req.sources[0];
+      segments.push({ asset_id: first.id, start: 0, end: +Math.min(first.duration, req.targetLength).toFixed(2), speed: 1 });
+    }
+    const total = segments.reduce((t, s) => t + (s.end - s.start) / s.speed, 0);
+    const overlays = v.overlays
+      .map((o) => ({ ...o, start: Math.max(0, Math.min(o.start, total - 0.3)), end: Math.min(total, Math.max(o.start + 0.5, o.end)) }))
+      .filter((o) => o.end > o.start);
+    return { ...v, segments, overlays };
+  });
+  return { summary: parsed.data.summary, variations };
+}

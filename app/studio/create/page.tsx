@@ -102,7 +102,7 @@ function Studio() {
 
   return (
     <div>
-      <PageHead title="Creative Studio" lede="Choose reference content and a mode. Claude, as your Executive Creative Director, drafts briefs from the brand profile, the AI usage rules and past results. Nothing paid happens until you approve and confirm." />
+      <PageHead title="Generate (AI)" lede="New scenes made with Higgsfield, around your real candle. Choose reference content and a mode. Claude, as your Executive Creative Director, drafts briefs from the brand profile, the AI usage rules and past results. Nothing paid happens until you approve and confirm." />
       <div className="grid gap-5 lg:grid-cols-2 items-start">
         <div className="space-y-5">
           <section className="card">

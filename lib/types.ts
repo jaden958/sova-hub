@@ -3,7 +3,7 @@ export type Role = "admin" | "creator";
 export type Asset = {
   id: string;
   kind: "image" | "video";
-  origin: "original" | "ai";
+  origin: "original" | "ai" | "edit";
   title: string;
   description: string;
   category: string | null;
@@ -22,6 +22,7 @@ export type Asset = {
   source_asset_ids: string[];
   concept_id: string | null;
   job_id: string | null;
+  timeline: { t: number; path: string }[] | null;
   created_at: string;
 };
 
@@ -162,3 +163,56 @@ export const REVIEW_CHECKS = [
   "Quality matches a SOVA original",
   "Follows the AI usage rules",
 ] as const;
+
+// ───────────── Variations (edits of real footage) ─────────────
+export const VARIABLES = [
+  { id: "hook", label: "Hook text", help: "Different opening text on the same footage" },
+  { id: "cut", label: "Cut and order", help: "Different opening shot or order of moments" },
+  { id: "length", label: "Length", help: "Short loop against a longer version" },
+  { id: "crop", label: "Crop", help: "Tighter on the candle against wide" },
+  { id: "speed", label: "Speed", help: "Slow motion or a speed ramp" },
+  { id: "grade", label: "Colour", help: "A different colour grade" },
+  { id: "combine", label: "Combine clips", help: "Shots from several videos in one reel" },
+] as const;
+export type VariableId = (typeof VARIABLES)[number]["id"];
+
+export const GRADES = [
+  { id: "none", label: "As shot", css: "none" },
+  { id: "warm", label: "Warm", css: "sepia(0.18) saturate(1.12) brightness(1.03)" },
+  { id: "cool", label: "Cool", css: "saturate(0.9) hue-rotate(-8deg) brightness(1.02)" },
+  { id: "contrast", label: "Rich contrast", css: "contrast(1.18) saturate(1.05)" },
+  { id: "matte", label: "Soft matte", css: "contrast(0.9) saturate(0.85) brightness(1.06)" },
+  { id: "bright", label: "Brighter", css: "brightness(1.25) contrast(1.05)" },
+] as const;
+export type GradeId = (typeof GRADES)[number]["id"];
+
+export type Segment = { asset_id: string; start: number; end: number; speed: number };
+export type Overlay = { text: string; start: number; end: number; position: "top" | "center" | "lower"; style: "hook" | "label" | "cta" };
+export type EditSpec = {
+  segments: Segment[];
+  crop: { zoom: number; x: number; y: number };   // zoom 1–1.6, focus point 0–1
+  grade: GradeId;
+  overlays: Overlay[];
+};
+
+export type Variation = {
+  id: string;
+  batch_id: string | null;
+  status: "draft" | "approved" | "rejected" | "rendered";
+  title: string;
+  hypothesis: string;
+  variable: string;
+  test_group: string;
+  hook: string;
+  caption: string;
+  audio_note: string;
+  spec: EditSpec;
+  output_asset_id: string | null;
+  version: number;
+  created_at: string;
+};
+
+/** Length in seconds of an edit after speed changes. */
+export function specDuration(spec: EditSpec) {
+  return spec.segments.reduce((t, s) => t + Math.max(0, s.end - s.start) / (s.speed || 1), 0);
+}

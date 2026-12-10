@@ -11,7 +11,8 @@ const NAV: [string, [string, string, string][]][] = [
   ["Studio", [
     ["/studio", "Dashboard", "M3 13h7V3H3zm0 8h7v-6H3zm11 0h7V11h-7zm0-18v6h7V3z"],
     ["/studio/library", "Content library", "M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6"],
-    ["/studio/create", "Creative Studio", "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"],
+    ["/studio/variations", "Variations", "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 17h6M17 14v6"],
+    ["/studio/create", "Generate (AI)", "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"],
     ["/studio/review", "Review queue", "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6"],
   ]],
   ["Learn", [

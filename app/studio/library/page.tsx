@@ -25,7 +25,7 @@ export default function Library() {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [q, setQ] = useState(""); const [cat, setCat] = useState("All"); const [coll, setColl] = useState("All");
-  const [origin, setOrigin] = useState<"all" | "original" | "ai">("all"); const [flag, setFlag] = useState<"all" | "fav" | "high">("all");
+  const [origin, setOrigin] = useState<"all" | "original" | "edit" | "ai">("all"); const [flag, setFlag] = useState<"all" | "fav" | "high">("all");
   const [sel, setSel] = useState<string[]>([]);
   const [open, setOpen] = useState<Asset | null>(null);
   const [drag, setDrag] = useState(false);
@@ -109,7 +109,7 @@ export default function Library() {
 
   async function remove() {
     const doomed = assets.filter((a) => sel.includes(a.id));
-    const paths = doomed.flatMap((a) => [a.storage_path, a.thumb_path, ...a.frame_paths].filter(Boolean) as string[]);
+    const paths = doomed.flatMap((a) => [a.storage_path, a.thumb_path, ...a.frame_paths, ...(a.timeline || []).map((f) => f.path)].filter(Boolean) as string[]);
     if (paths.length) await db.storage.from("media").remove(paths);
     await db.from("assets").delete().in("id", sel);
     setSel([]); setConfirmDel(false); load();
@@ -143,14 +143,15 @@ export default function Library() {
         <input className="input !w-auto flex-[2_1_220px]" type="search" placeholder="Search titles, tags, notes" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search library" />
         <select className="select !w-auto" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category"><option>All</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
         <select className="select !w-auto" value={coll} onChange={(e) => setColl(e.target.value)} aria-label="Collection"><option value="All">All collections</option>{collections.map((c) => <option key={c}>{c}</option>)}</select>
-        <Seg options={[["all", "All"], ["original", "Original"], ["ai", "AI"]]} value={origin} onChange={setOrigin} />
+        <Seg options={[["all", "All"], ["original", "Original"], ["edit", "Edits"], ["ai", "AI"]]} value={origin} onChange={setOrigin} />
         <Seg options={[["all", "Any"], ["fav", "Favourites"], ["high", "High-performing"]]} value={flag} onChange={setFlag} />
       </div>
 
       {sel.length > 0 && (
         <div className="mt-3.5 flex flex-wrap items-center gap-2 rounded-[10px] bg-soft px-3 py-2.5">
           <span className="text-sm">{sel.length} selected</span>
-          <button className="btn btn-sm btn-pri" onClick={() => router.push(`/studio/create?refs=${sel.join(",")}`)}>Use in Creative Studio</button>
+          <button className="btn btn-sm btn-pri" onClick={() => router.push(`/studio/variations?src=${sel.join(",")}`)}>Make variations</button>
+          <button className="btn btn-sm" onClick={() => router.push(`/studio/create?refs=${sel.join(",")}`)}>Use in Generate (AI)</button>
           <button className="btn btn-sm" onClick={() => patch(sel, { favourite: true })}>Favourite</button>
           <button className="btn btn-sm" onClick={() => patch(sel, { high_performing: true })}>Mark high-performing</button>
           <select className="select !w-auto !min-h-8 text-sm" defaultValue="" onChange={(e) => { if (e.target.value) patch(sel, { category: e.target.value }); e.target.value = ""; }} aria-label="Set category">
