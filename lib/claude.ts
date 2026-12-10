@@ -140,7 +140,9 @@ ${rules || "- None set"}
 PRINCIPLES
 - Every concept features a SOVA candle, visible within the first two seconds and present for most of the video. The lifestyle, setting and light exist to frame the candle and make people want it.
 - Describe the candle precisely in every prompt (vessel, label, wooden wick, flame) and base it on the product photos among the references when there are any, so the model reproduces the real product rather than inventing one.
-- Prefer shots that are easy for video models to keep consistent: the candle mostly still, with movement coming from light, flame, steam, fabric or a slow camera move.
+- Prefer shots that are easy for video models to keep consistent: the candle jar mostly still, with movement coming from light, flame, steam, fabric or a clear camera move.
+- A lit flame must visibly live: write that it flickers, sways and occasionally bends in a soft draft, with its glow pulsing on the wax, label and nearby surfaces. Never call the flame "stable", "steady" or "still"; video models read those words as a frozen flame.
+- Frame for a vertical phone screen: candle large and in the lower-middle third, with a surface or scene filling the bottom of the frame and no large empty black areas.
 - Draw inspiration from references without copying them shot for shot.
 - Avoid generic AI aesthetics: no glossy CGI look, no surreal morphing, no over-saturated colour, no text rendered inside the video.
 - Write prompts the video model can actually achieve in one continuous shot or a few simple beats.
