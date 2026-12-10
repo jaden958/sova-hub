@@ -33,13 +33,13 @@ export function OverlayText({ o, width }: { o: Overlay; width: number }) {
 
 /** Plays an edit plan in the browser: segments in order, crop, grade and timed text. A preview, not a render. */
 export default function EditPreview({ spec, sources }: { spec: EditSpec; sources: Source[] }) {
-  const ids = useMemo(() => [...new Set(spec.segments.map((s) => s.asset_id))], [spec.segments]);
   const byId = useMemo(() => new Map(sources.map((s) => [s.id, s])), [sources]);
-  const sign = useSigned(ids.flatMap((id) => [byId.get(id)?.storage_path, byId.get(id)?.thumb_path]));
-  const refs = useRef<Record<string, HTMLVideoElement | null>>({});
+  const sign = useSigned(spec.segments.flatMap((s) => [byId.get(s.asset_id)?.storage_path, byId.get(s.asset_id)?.thumb_path]));
+  // One video element per cut, each parked at its start time, so cuts are instant instead of seeking mid-play.
+  const refs = useRef<(HTMLVideoElement | null)[]>([]);
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(270);
-  const [playing, setPlaying] = useState(false);
+  const [state, setState] = useState<"idle" | "loading" | "playing">("idle");
   const [seg, setSeg] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const total = specDuration(spec);
@@ -55,65 +55,72 @@ export default function EditPreview({ spec, sources }: { spec: EditSpec; sources
     return () => ro.disconnect();
   }, []);
 
-  function start(i: number) {
-    const s = spec.segments[i];
-    if (!s) return;
-    Object.entries(refs.current).forEach(([id, v]) => { if (v && id !== s.asset_id) v.pause(); });
-    const v = refs.current[s.asset_id];
-    if (!v) return;
-    v.playbackRate = s.speed || 1;
-    v.currentTime = s.start;
-    setSeg(i);
-    v.play().catch(() => setPlaying(false));
+  const park = (v: HTMLVideoElement, t: number) => new Promise<void>((res) => {
+    const done = () => { v.removeEventListener("seeked", done); res(); };
+    v.addEventListener("seeked", done);
+    v.currentTime = t;
+    setTimeout(done, 4000);
+  });
+
+  async function begin() {
+    setState("loading");
+    await Promise.all(spec.segments.map((s, i) => {
+      const v = refs.current[i];
+      if (!v) return Promise.resolve();
+      v.pause(); v.playbackRate = s.speed || 1;
+      return v.readyState >= 1 ? park(v, s.start) : new Promise<void>((res) => { v.onloadedmetadata = () => park(v, s.start).then(res); v.load(); });
+    }));
+    setSeg(0); setElapsed(0); setState("playing");
   }
 
   useEffect(() => {
-    if (!playing) {
-      Object.values(refs.current).forEach((v) => v?.pause());
-      return;
-    }
-    start(seg);
+    if (state !== "playing") { refs.current.forEach((v) => v?.pause()); return; }
+    const s = spec.segments[seg];
+    const v = refs.current[seg];
+    if (!s || !v) return;
+    v.playbackRate = s.speed || 1;
+    v.play().catch(() => setState("idle"));
     let raf = 0;
     const tick = () => {
-      const s = spec.segments[seg];
-      const v = s && refs.current[s.asset_id];
-      if (s && v) {
-        setElapsed(offsets[seg] + Math.max(0, v.currentTime - s.start) / (s.speed || 1));
-        if (v.currentTime >= s.end - 0.03 || v.ended) {
-          const next = seg + 1 < spec.segments.length ? seg + 1 : 0;
-          if (next === seg) start(seg); else setSeg(next);
-          return;
-        }
+      setElapsed(offsets[seg] + Math.max(0, v.currentTime - s.start) / (s.speed || 1));
+      if (v.currentTime >= s.end - 0.04 || v.ended) {
+        v.pause();
+        park(v, s.start); // re-park for the next loop
+        const next = seg + 1;
+        if (next < spec.segments.length) setSeg(next);
+        else { setSeg(0); setElapsed(0); setState("idle"); }
+        return;
       }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, seg, spec]);
+  }, [state, seg, spec]);
 
-  const active = spec.segments[seg]?.asset_id;
   const grade = GRADES.find((g) => g.id === spec.grade)?.css || "none";
   const { zoom = 1, x = 0.5, y = 0.5 } = spec.crop || {};
-  const shown = spec.overlays.filter((o) => elapsed >= o.start && elapsed < o.end);
   const firstThumb = sign(byId.get(spec.segments[0]?.asset_id)?.thumb_path);
+  const now = state === "playing" ? elapsed : 0.1;
 
   return (
     <div className="relative">
       <div ref={box} className="relative overflow-hidden rounded-lg bg-black" style={{ aspectRatio: "9/16" }}>
-        {ids.map((id) => (
-          <video key={id} ref={(el) => { refs.current[id] = el; }} src={sign(byId.get(id)?.storage_path)} poster={id === spec.segments[0]?.asset_id ? firstThumb : undefined}
-            muted playsInline preload="auto" className="absolute inset-0 size-full object-cover"
-            style={{ opacity: id === active ? 1 : 0, transform: `scale(${zoom})`, transformOrigin: `${x * 100}% ${y * 100}%`, filter: grade }} />
+        {spec.segments.map((s, i) => (
+          <video key={`${i}-${s.asset_id}`} ref={(el) => { refs.current[i] = el; }} src={sign(byId.get(s.asset_id)?.storage_path)}
+            poster={i === 0 ? firstThumb : undefined} muted playsInline preload={i === 0 ? "metadata" : "none"}
+            className="absolute inset-0 size-full object-cover"
+            style={{ opacity: i === seg || (state !== "playing" && i === 0) ? 1 : 0, transform: `scale(${zoom})`, transformOrigin: `${x * 100}% ${y * 100}%`, filter: grade }} />
         ))}
-        {(playing ? shown : spec.overlays.filter((o) => o.start < 0.5)).map((o, i) => (
-          <div key={i} className="absolute inset-x-[7%] text-center" style={{ top: POS[o.position] }}>
+        {spec.overlays.map((o, i) => (
+          <div key={i} className="absolute inset-x-[7%] text-center transition-opacity duration-300"
+            style={{ top: POS[o.position], opacity: now >= o.start && now < o.end ? 1 : 0 }}>
             <OverlayText o={o} width={width} />
           </div>
         ))}
-        <button onClick={() => { if (!playing) { setSeg(0); setElapsed(0); } setPlaying(!playing); }}
-          className="absolute inset-0 grid place-items-center" aria-label={playing ? "Pause preview" : "Play preview"}>
-          {!playing && <span className="rounded-full bg-black/55 px-3.5 py-1.5 text-sm text-white">▶ Preview</span>}
+        <button onClick={() => (state === "idle" ? begin() : setState("idle"))}
+          className="absolute inset-0 grid place-items-center" aria-label={state === "playing" ? "Stop preview" : "Play preview"}>
+          {state !== "playing" && <span className="rounded-full bg-black/55 px-3.5 py-1.5 text-sm text-white">{state === "loading" ? "Loading…" : "▶ Preview"}</span>}
         </button>
       </div>
       <div className="mt-1.5 h-1 rounded-full bg-hover overflow-hidden"><i className="block h-full bg-olive" style={{ width: `${Math.min(100, (elapsed / Math.max(total, 0.1)) * 100)}%` }} /></div>

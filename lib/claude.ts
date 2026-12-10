@@ -375,16 +375,18 @@ ${req.approach === "controlled"
 - Give each version its own test_group letter (A, B, C…) and set "variable" to the main thing that makes it different.`}
 
 EDITING
-- Build each version from several cuts: usually 3–7 segments, each 0.8–3s, in an order that tells a small story. A single long take is only acceptable for one deliberate "slow ASMR" version.
-- When several source videos are given, most versions should combine shots from at least two of them.
+- ONE FRAGRANCE PER REEL. Work out each source's fragrance from its title and label. Never put two different candles or fragrances in one version, unless the team's goal explicitly asks for a collection reel.
+- Every cut must earn its place in a simple story: an opening that stops the scroll, a ritual or moment, and a payoff (lit flame, label, the room). No filler shots and no clip added just for variety.
+- Build each version from 3–6 cuts, each 0.8–3s, that jump between genuinely different moments or angles. Do not split one continuous take into back-to-back pieces; consecutive cuts from the same video must skip at least 1s of footage or reorder moments.
+- Combine different videos only when they show the same fragrance. With one source per fragrance, make the versions differ through which moments you choose, their order, pace, crop and colour.
 - The SOVA candle must be visible in the first 1.5 seconds of every version, and the label legible at some point.
 - Cut segments only from times you can see in the frames. Keep each segment between 0.8s and the source length. Prefer moments where the label is sharp and the flame is moving.
-- Hook text: at most 8 words, readable in under 2 seconds, no clickbait, no emoji, in SOVA's quiet, confident voice. Show it from 0s for about 2–3s.
+- On-screen text is minimal: one hook at the start (at most 8 words, shown from 0s for about 2–3s) and, at most, one short closing line in the last 2s. Some versions may have no text at all. Do not add fragrance-name labels or captions as overlays mid-video.
 - Place text in Instagram's safe zones: "top" sits below the top bar, "lower" sits above the caption area. Never cover the label.
 - Overlay times are in seconds of the finished edit (after speed changes) and must end before the edit ends.
 - Use crop zoom to make a small candle fill more of a vertical phone screen; centre x/y on the candle.
 - Speed: 0.5 for a slow, luxurious flame or pour; avoid speeding up flames.
-- Captions: SOVA's voice per the brand guide. Short, name the fragrance, no hard sell, no emoji, at most 3 hashtags.
+- Captions: one to three short sentences in the brand guide's voice that describe the moment shown, like the guide's example captions. Mention the fragrance only once, as a natural sign-off such as "Mahogany Teakwood by SOVA.", and only the fragrance actually shown. No hard sell, no emoji, at most 3 hashtags.
 - Hooks and captions must not reuse the guide's example lines word for word every time; write fresh lines in the same voice.
 
 WHAT REVIEWERS REJECTED BEFORE
@@ -417,6 +419,13 @@ Submit with the submit_edit_plans tool.`,
     if (!segments.length) {
       const first = req.sources[0];
       segments.push({ asset_id: first.id, start: 0, end: +Math.min(first.duration, req.targetLength).toFixed(2), speed: 1 });
+    }
+    // Merge back-to-back pieces of the same take: they look like one shot, not a cut.
+    for (let i = segments.length - 1; i > 0; i--) {
+      const a = segments[i - 1], b = segments[i];
+      if (a.asset_id === b.asset_id && a.speed === b.speed && Math.abs(b.start - a.end) < 0.3) {
+        segments.splice(i - 1, 2, { ...a, end: b.end });
+      }
     }
     const total = segments.reduce((t, s) => t + (s.end - s.start) / s.speed, 0);
     const overlays = v.overlays
