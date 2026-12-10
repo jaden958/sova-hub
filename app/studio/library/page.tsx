@@ -7,6 +7,16 @@ import { Banner, Drawer, Empty, Field, Modal, PageHead, Seg } from "@/components
 import { imageThumb, videoFrames } from "@/lib/frames";
 import { CATEGORIES, type Asset } from "@/lib/types";
 
+const EXT_MIME: Record<string, string> = {
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", heic: "image/heic", heif: "image/heif",
+  mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm",
+};
+/** Browsers sometimes leave file.type empty (e.g. HEIC, some MOV); fall back to the extension. */
+function mimeOf(file: File): string | null {
+  if (/^(image|video)\//.test(file.type)) return file.type;
+  return EXT_MIME[file.name.split(".").pop()?.toLowerCase() || ""] || null;
+}
+
 type Upload = { name: string; state: "uploading" | "done" | "error"; msg?: string };
 
 export default function Library() {
@@ -38,17 +48,23 @@ export default function Library() {
 
   async function addFiles(files: FileList | File[]) {
     const { data: { user } } = await db.auth.getUser();
-    for (const file of Array.from(files)) {
-      if (!/^(image|video)\//.test(file.type)) continue;
+    const list = Array.from(files);
+    if (!list.length) return;
+    for (const file of list) {
       const name = file.name;
+      const type = mimeOf(file);
+      if (!type) {
+        setUploads((u) => [...u, { name, state: "error", msg: "not a photo or video this app can read (use JPG, PNG, WebP, HEIC, MP4 or MOV)" }]);
+        continue;
+      }
       setUploads((u) => [...u, { name, state: "uploading" }]);
       const mark = (state: Upload["state"], msg?: string) => setUploads((u) => u.map((x) => (x.name === name ? { ...x, state, msg } : x)));
       try {
         const id = crypto.randomUUID();
         const safe = name.replace(/[^\w.\-]+/g, "_");
         const base = `originals/${id}`;
-        const isVideo = file.type.startsWith("video");
-        const up = await db.storage.from("media").upload(`${base}/${safe}`, file, { contentType: file.type });
+        const isVideo = type.startsWith("video");
+        const up = await db.storage.from("media").upload(`${base}/${safe}`, file, { contentType: type });
         if (up.error) throw up.error;
         let thumb_path: string | null = null, frame_paths: string[] = [], duration_s: number | null = null, width: number | null = null, height: number | null = null;
         try {
@@ -72,7 +88,7 @@ export default function Library() {
         }
         const { error } = await db.from("assets").insert({
           id, kind: isVideo ? "video" : "image", origin: "original", title: name.replace(/\.[^.]+$/, ""),
-          category: "Lifestyle", storage_path: `${base}/${safe}`, thumb_path, frame_paths, mime: file.type,
+          category: "Lifestyle", storage_path: `${base}/${safe}`, thumb_path, frame_paths, mime: type,
           size_bytes: file.size, duration_s, width, height, created_by: user?.id,
         });
         if (error) throw error;
@@ -105,7 +121,7 @@ export default function Library() {
     <div>
       <PageHead title="Content library" lede="Your creator's originals, product imagery and references, alongside every AI-generated variation and the source it came from.">
         <button className="btn btn-pri" onClick={() => fileRef.current?.click()}>Upload</button>
-        <input ref={fileRef} type="file" multiple accept="image/*,video/mp4,video/quicktime,video/webm" hidden onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ""; }} />
+        <input ref={fileRef} type="file" multiple accept="image/*,video/*,.heic,.heif,.mov,.mp4,.m4v" hidden onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ""; }} />
       </PageHead>
 
       <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
