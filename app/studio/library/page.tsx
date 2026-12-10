@@ -47,9 +47,10 @@ export default function Library() {
     (!q || `${a.title} ${a.tags.join(" ")} ${a.description}`.toLowerCase().includes(q.toLowerCase())));
 
   async function addFiles(files: FileList | File[]) {
-    const { data: { user } } = await db.auth.getUser();
+    // Copy first: the input's FileList is live and is emptied when the input is reset.
     const list = Array.from(files);
     if (!list.length) return;
+    const { data: { user } } = await db.auth.getUser();
     for (const file of list) {
       const name = file.name;
       const type = mimeOf(file);
@@ -121,7 +122,7 @@ export default function Library() {
     <div>
       <PageHead title="Content library" lede="Your creator's originals, product imagery and references, alongside every AI-generated variation and the source it came from.">
         <button className="btn btn-pri" onClick={() => fileRef.current?.click()}>Upload</button>
-        <input ref={fileRef} type="file" multiple accept="image/*,video/*,.heic,.heif,.mov,.mp4,.m4v" hidden onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ""; }} />
+        <input ref={fileRef} type="file" multiple accept="image/*,video/*,.heic,.heif,.mov,.mp4,.m4v" hidden onChange={(e) => { const picked = Array.from(e.target.files || []); e.target.value = ""; addFiles(picked); }} />
       </PageHead>
 
       <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
